@@ -150,6 +150,8 @@ public final class GrowthModel {
         public int tradeProgress;
         /** Radius of the palisade / stone wall ring once its first step was laid (0 = none yet). */
         public int palisadeR, stoneR;
+        /** Beds the town has (growth steps and founder camps) and who sleeps in them: villagers settled by other mods, and guards stationed. */
+        public int beds, residents, guards;
         /** Growth switched off for this town (/growingvillages freeze): no points, no steps, no sites. Points already earned stay. */
         public boolean frozen;
         /** Boxes {x0, z0, x1, z1} of the buildings growth finished (never built over, not read as player builds). */
@@ -229,6 +231,7 @@ public final class GrowthModel {
         }
         Addition house = pick.beds() > 0 ? null : house(pool, unlocked);
         s.steps++;
+        s.beds += pick.beds() + (house == null ? 0 : house.beds());
         s.built.add(pick.id());
         if (unlocked.ordinal() > s.peak.ordinal()) s.peak = unlocked;
         return new Step(pick, house, viaDelivery);

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.1 (NeoForge 1.21.1)
+- Towns keep a bed, resident and guard tally; other mods add settled people through `GrowingVillagesApi.addResidents`. `/growingvillages status` shows them.
+
 ## 0.1.0 (NeoForge 1.21.1)
 First public beta.
 - Trades in a village count as deliveries; each lays a construction site that finishes after one in-game day or when players leave and return.

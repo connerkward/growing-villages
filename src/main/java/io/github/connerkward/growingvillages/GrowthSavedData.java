@@ -80,6 +80,7 @@ public final class GrowthSavedData extends SavedData {
             c.putBoolean("razed", s.razed);
             c.putBoolean("frozen", s.frozen);
             c.putInt("palisadeR", s.palisadeR);
+            c.putInt("beds", s.beds); c.putInt("residents", s.residents); c.putInt("guards", s.guards);
             c.putInt("tradeProgress", s.tradeProgress);
             c.putInt("stoneR", s.stoneR);
             ListTag plots = new ListTag();
@@ -143,6 +144,7 @@ public final class GrowthSavedData extends SavedData {
             s.razed = c.getBoolean("razed");
             s.frozen = c.getBoolean("frozen");
             s.palisadeR = c.getInt("palisadeR");
+            s.beds = c.getInt("beds"); s.residents = c.getInt("residents"); s.guards = c.getInt("guards");
             s.tradeProgress = c.getInt("tradeProgress");
             s.stoneR = c.getInt("stoneR");
             for (Tag pr : c.getList("plots", Tag.TAG_COMPOUND)) { int[] v = ((CompoundTag) pr).getIntArray("v"); if (v.length == 4) s.plots.add(v); }

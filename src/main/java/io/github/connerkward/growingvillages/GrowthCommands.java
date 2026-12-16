@@ -78,8 +78,8 @@ final class GrowthCommands {
         Rules r = Rules.defaults();
         double imp = GrowthGlue.importanceOf(server, t);
         double pts = s.points(r, imp);
-        src.sendSuccess(() -> Component.literal(String.format(Locale.ROOT, "%s [%s]: %s, %.1f points (%d deliveries), tier %s, importance %.2f, %d steps, %d site(s), built %s",
-                t.name(), t.id(), s.frozen ? "frozen" : "growing", pts, s.deliveries, GrowthModel.tierFor(r, pts), imp, s.steps, s.sites.size(), s.built)), false);
+        src.sendSuccess(() -> Component.literal(String.format(Locale.ROOT, "%s [%s]: %s, %.1f points (%d deliveries), tier %s, importance %.2f, %d steps, %d site(s), beds %d, residents %d, guards %d, built %s",
+                t.name(), t.id(), s.frozen ? "frozen" : "growing", pts, s.deliveries, GrowthModel.tierFor(r, pts), imp, s.steps, s.sites.size(), s.beds, s.residents, s.guards, s.built)), false);
         return 1;
     }
 

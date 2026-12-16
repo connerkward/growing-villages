@@ -124,4 +124,19 @@ class ExtrasPlanTest {
         s.deliveries = 5;
         assertEquals(GrowthModel.Tier.STONE, s.tier(r, 1.0));
     }
+
+    @Test
+    void everyGrowthStepAddsItsBedsToTheTownTally() {
+        Rules r = Rules.defaults();
+        State s = new State();
+        s.bonusPoints = 40;
+        int expected = 0;
+        for (int i = 0; i < 12; i++) {
+            Step st = GrowthModel.nextStep(s, r, 1, GrowthModel.defaultPool(), true);
+            if (st == null) break;
+            expected += st.beds();
+        }
+        assertEquals(expected, s.beds);
+        assertTrue(s.beds >= s.steps, "at least one bed per step");
+    }
 }

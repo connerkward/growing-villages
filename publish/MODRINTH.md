@@ -12,7 +12,7 @@ Field values for the project and version forms (the upload script reads `publish
 - Icon: `publish/icon.png`
 
 ## Version form
-- Version `0.1.0`; type: beta
+- Version `0.1.1`; type: beta
 - Loader NeoForge; game version 1.21.1
 - Dependencies: Caravan Roads (optional)
 

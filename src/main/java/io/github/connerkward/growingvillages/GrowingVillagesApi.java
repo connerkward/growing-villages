@@ -49,6 +49,29 @@ public final class GrowingVillagesApi {
         return t;
     }
 
+    /**
+     * Records people settled in a town by another mod (a founder's settlers): {@code villagers} new residents, {@code guards}
+     * stationed defenders, and {@code beds} the caller built for them. Returns false for an unknown town.
+     */
+    public static boolean addResidents(MinecraftServer server, String townId, int villagers, int guards, int beds) {
+        GrowthSavedData data = GrowthSavedData.get(server);
+        if (!data.towns.containsKey(townId)) return false;
+        GrowthModel.State s = data.state(townId);
+        s.residents += Math.max(0, villagers);
+        s.guards += Math.max(0, guards);
+        s.beds += Math.max(0, beds);
+        data.setDirty();
+        return true;
+    }
+
+    /** {residents, guards, beds} of a town, or null when unknown. */
+    public static int[] population(MinecraftServer server, String townId) {
+        GrowthSavedData data = GrowthSavedData.get(server);
+        if (!data.towns.containsKey(townId)) return null;
+        GrowthModel.State s = data.state(townId);
+        return new int[] {s.residents, s.guards, s.beds};
+    }
+
     /** One completed delivery for the town: a growth point now, and a construction site. False if unknown or frozen. */
     public static boolean deliver(MinecraftServer server, String townId) {
         return GrowthGlue.deliverTo(server, townId);
