@@ -1,0 +1,46 @@
+{
+  "mod_id": "tradewind_growing_villages",
+  "display_name": "Growing Villages",
+  "slug": "growing-villages",
+  "summary": "Villages that grow. Trade with one and a construction site goes up; a day later it is a finished building with a bed. Palisade, towers, walls and a market quarter are added over time, never replaced.",
+  "license_id": "MIT",
+  "version_from": "gradle.properties",
+  "jar": "build/libs/growingvillages-neoforge-1.21.1-{version}.jar",
+  "client_side": "optional",
+  "server_side": "required",
+  "modrinth_categories": [
+    "game-mechanics",
+    "worldgen"
+  ],
+  "curseforge_categories": [
+    "Adventure and RPG"
+  ],
+  "dependencies": [
+    {
+      "name": "Caravan Roads",
+      "modrinth": "caravan-roads",
+      "curseforge": "caravan-roads",
+      "type": "optional"
+    }
+  ],
+  "links": {
+    "source": "https://github.com/connerkward/growing-villages",
+    "issues": "https://github.com/connerkward/growing-villages/issues"
+  },
+  "listing": {
+    "modrinth": "publish/MODRINTH.md",
+    "curseforge": "publish/CURSEFORGE.md",
+    "changelog": "publish/CHANGELOG.md",
+    "icon": "publish/icon.png",
+    "banner": "publish/banner.png"
+  },
+  "gallery": [],
+  "export": {
+    "exclude": [
+      "build/**",
+      "run/**",
+      ".gradle/**"
+    ],
+    "jar_exclude": []
+  }
+}

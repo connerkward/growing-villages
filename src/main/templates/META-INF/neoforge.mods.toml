@@ -1,0 +1,25 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+issueTrackerURL="https://github.com/connerkward/growing-villages/issues"
+
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="Growing Villages"
+authors="Conner Ward"
+description='''Villages that grow. Trade with a village and a construction site appears; a day later it is a finished building with a bed. Connected villages keep growing in the background: palisade and watchtower, then a stone wall, then a market quarter. Everything is added, never replaced, and anything you built is left alone.'''
+
+[[dependencies.${mod_id}]]
+    modId="neoforge"
+    type="required"
+    versionRange="[21.1,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="minecraft"
+    type="required"
+    versionRange="[${minecraft_version},1.22)"
+    ordering="NONE"
+    side="BOTH"

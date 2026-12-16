@@ -1,0 +1,7 @@
+#!/bin/sh
+# Wrapper-bypass launcher: the stock gradlew mis-invokes the wrapper jar on this setup
+# ("no main manifest attribute"). Runs GradleWrapperMain directly with JDK 21 (NeoForge 1.21.1).
+export JAVA_HOME="${JAVA21_HOME:-$HOME/.local/share/jdks/jdk-21.0.13.1+2/Contents/Home}"
+export PATH="$JAVA_HOME/bin:$PATH"
+DIR="$(cd "$(dirname "$0")" && pwd)"
+exec java -classpath "$DIR/gradle/wrapper/gradle-wrapper.jar" org.gradle.wrapper.GradleWrapperMain "$@"
