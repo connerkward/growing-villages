@@ -2,7 +2,8 @@
   "mod_id": "tradewind_growing_villages",
   "display_name": "Growing Villages",
   "slug": "growing-villages",
-  "summary": "Villages that grow. Trade with one and a construction site goes up; a day later it is a finished building with a bed. Palisade, towers, walls and a market quarter are added over time, never replaced.",
+  "summary": "Villages grow by themselves: every couple of days a construction site goes up and becomes a finished building with a bed. Crate deliveries, trade and road networks speed them up.",
+  "tagline": "Villages grow by themselves",
   "license_id": "MIT",
   "version_from": "gradle.properties",
   "jar": "build/libs/growingvillages-neoforge-1.21.1-{version}.jar",
@@ -34,7 +35,23 @@
     "icon": "publish/icon.png",
     "banner": "publish/banner.png"
   },
-  "gallery": [],
+  "gallery": [
+    {
+      "file": "growing-villages-01-construction-site-snow-camp.png",
+      "title": "A construction site goes up",
+      "description": "A cleared plot, a stone outline, scaffolding and lanterns: a new building is on its way."
+    },
+    {
+      "file": "growing-villages-02-camp-site-overview.png",
+      "title": "The site in its camp",
+      "description": "A snowy camp with a fresh plot laid out beside it."
+    },
+    {
+      "file": "growing-villages-03-palisade-tier.png",
+      "title": "A palisade tier",
+      "description": "The camp has grown a timber palisade, with a house and a field inside it."
+    }
+  ],
   "export": {
     "exclude": [
       "build/**",
@@ -42,5 +59,9 @@
       ".gradle/**"
     ],
     "jar_exclude": []
+  },
+  "curseforge": {
+    "project_id": 1878909,
+    "url": "https://www.curseforge.com/minecraft/mc-mods/growing-villages"
   }
 }

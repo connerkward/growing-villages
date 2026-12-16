@@ -47,9 +47,17 @@ public final class GrowthModel {
 
     /** Tunables. Defaults are the spec's proposals. */
     public record Rules(double[] thresholds, double pointsPerConnectedDay, double rebuildMultiplier, double maxImportance,
-                        long siteBuildTicks, long siteAwayTicks, int extraHousesPerTier) {
+                        long siteBuildTicks, long siteAwayTicks, int extraHousesPerTier,
+                        double pointsPerSelfDay, int maxPendingSteps, double sourceCapPerDay) {
         public static Rules defaults() {
-            return new Rules(new double[] {0, 3, 8, 20}, 0.25, 3.0, 3.0, TICKS_PER_DAY, 1200L, 8); // 8 extra houses covers the stone tier's 7-point gap to market
+            // 8 extra houses covers the stone tier's 7-point gap to market; a village grows by itself one step per 2 days
+            return new Rules(new double[] {0, 3, 8, 20}, 0.25, 3.0, 3.0, TICKS_PER_DAY, 1200L, 8, 0.5, 3, 4.0);
+        }
+
+        /** The same rules with the self-growth rate (days per step; 0 = off), the catch-up cap and the per-source daily cap replaced. */
+        public Rules withSelfGrowth(double daysPerStep, int maxPendingSteps, double sourceCapPerDay) {
+            return new Rules(thresholds, pointsPerConnectedDay, rebuildMultiplier, maxImportance, siteBuildTicks, siteAwayTicks,
+                    extraHousesPerTier, daysPerStep <= 0 ? 0 : 1.0 / daysPerStep, Math.max(0, maxPendingSteps), sourceCapPerDay);
         }
 
         public double threshold(Tier t) { return thresholds[t.ordinal()]; }
@@ -138,6 +146,10 @@ public final class GrowthModel {
     /** Per-town growth state. Plain fields so the NBT glue can copy them one to one. */
     public static final class State {
         public long connectedTicks;          // total ticks connected to the network
+        public long selfTicks;               // ticks the village has grown by itself (no network needed)
+        /** Growth credited by other mods today, per source id ({@link #credit}); resets when the in-game day changes. */
+        public long sourceDay = -1;
+        public final java.util.Map<String, Double> sourceUsed = new java.util.LinkedHashMap<>();
         public int deliveries;               // completed deliveries credited to this town
         public double bonusPoints;           // rebuild credit and other adjustments
         public int steps;                    // growth steps already taken
@@ -160,7 +172,8 @@ public final class GrowthModel {
         public final List<String> templates = new ArrayList<>();
 
         public double points(Rules r, double importance) {
-            return deliveries + bonusPoints + (connectedTicks / (double) TICKS_PER_DAY) * r.pointsPerConnectedDay() * importance;
+            return deliveries + bonusPoints + (connectedTicks / (double) TICKS_PER_DAY) * r.pointsPerConnectedDay() * importance
+                    + (selfTicks / (double) TICKS_PER_DAY) * r.pointsPerSelfDay();
         }
 
         public Tier tier(Rules r, double importance) { return tierFor(r, points(r, importance)); }
@@ -180,6 +193,35 @@ public final class GrowthModel {
         Tier now = s.tier(r, importance);
         double mul = now.ordinal() < s.peak.ordinal() ? r.rebuildMultiplier() : 1.0;
         s.connectedTicks += (long) Math.floor(ticks * mul);
+    }
+
+    /**
+     * The village's own growth: needs no network and no player. {@code ticks} of game time add to {@link State#selfTicks};
+     * the points that are earned but not yet built are capped at {@link Rules#maxPendingSteps} (a village left alone for
+     * a long time, or one that cannot build, does not store up a flood of buildings: the excess time is dropped).
+     */
+    public static void tickSelf(State s, Rules r, long ticks, double importance) {
+        if (s.frozen || s.razed || ticks <= 0 || r.pointsPerSelfDay() <= 0) return;
+        s.selfTicks += ticks;
+        double excess = s.points(r, importance) - (s.steps + r.maxPendingSteps());
+        if (excess > 0) s.selfTicks = Math.max(0, s.selfTicks - (long) Math.ceil(excess / r.pointsPerSelfDay() * TICKS_PER_DAY));
+    }
+
+    /**
+     * Growth credited by another mod ({@code sourceId}). At most {@link Rules#sourceCapPerDay} points per source per in-game
+     * day (0 = no cap). Returns the points accepted (0 for a frozen or razed town, a non-positive amount, or a used-up cap).
+     */
+    public static double credit(State s, Rules r, double amount, String sourceId, long gameTime) {
+        if (s.frozen || s.razed || !(amount > 0) || sourceId == null || sourceId.isEmpty()) return 0;
+        long day = Math.floorDiv(gameTime, TICKS_PER_DAY);
+        if (day != s.sourceDay) { s.sourceDay = day; s.sourceUsed.clear(); }
+        double used = s.sourceUsed.getOrDefault(sourceId, 0.0);
+        double room = r.sourceCapPerDay() <= 0 ? amount : Math.max(0, r.sourceCapPerDay() - used);
+        double taken = Math.min(amount, room);
+        if (taken <= 0) return 0;
+        s.sourceUsed.put(sourceId, used + taken);
+        s.bonusPoints += taken;
+        return taken;
     }
 
     /** A completed delivery: one point now. Returns the step to lay out as a visible construction site, if any. */

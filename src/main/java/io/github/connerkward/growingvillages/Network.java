@@ -17,9 +17,9 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * The "network size / importance" factor. Standalone it is the towns' own proximity: two towns within
- * {@link GrowthConfig#LINK_RANGE} blocks are linked. When Caravan Roads is installed its road graph is used instead
- * (read by reflection, so there is no compile or load dependency).
+ * The "network size / importance" factor, an optional bonus on top of self growth. Standalone it is the towns' own
+ * proximity: two towns within {@link GrowthConfig#LINK_RANGE} blocks are linked. Mods register a {@link TradeGraphProvider}
+ * for their own graph; Caravan Roads' road graph is one (read by reflection, so there is no compile or load dependency).
  */
 final class Network {
     private Network() {}
@@ -58,25 +58,80 @@ final class Network {
         return out;
     }
 
-    /** Network position of every town, by id. */
-    static Map<String, NetworkPosition> positions(MinecraftServer server, Collection<Town> towns) {
-        Map<String, NetworkPosition> out = new HashMap<>();
-        if (caravanRoads()) {
+    // ---- providers ----
+
+    private static final List<TradeGraphProvider> PROVIDERS = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    static void register(TradeGraphProvider p) {
+        PROVIDERS.removeIf(x -> x.id().equals(p.id()));
+        PROVIDERS.add(p);
+    }
+
+    static List<TradeGraphProvider> providers() {
+        List<TradeGraphProvider> l = new java.util.ArrayList<>(PROVIDERS);
+        l.sort((x, y) -> Integer.compare(y.priority(), x.priority())); // stable: ties keep registration order
+        return l;
+    }
+
+    /** Built-in provider: Caravan Roads' road graph, read by reflection. */
+    static final TradeGraphProvider CARAVAN_ROADS = new TradeGraphProvider() {
+        public String id() { return "caravan_roads"; }
+        public Map<String, NetworkPosition> positions(MinecraftServer server, Collection<Town> towns) {
+            Map<String, NetworkPosition> out = new HashMap<>();
             try {
                 for (Town t : towns) { NetworkPosition p = viaCaravanRoads(server, t); if (p != null) out.put(t.id(), p); }
             } catch (ReflectiveOperationException | RuntimeException e) {
-                GrowingVillages.LOG.warn("Caravan Roads graph not readable ({}); using town proximity", e.toString());
+                GrowingVillages.LOG.warn("Caravan Roads graph not readable ({}); using the next graph", e.toString());
                 out.clear();
             }
+            return out;
         }
+    };
+
+    /** Where a failing provider is reported (the mod logger once the mod is up; silent in unit tests). */
+    static java.util.function.Consumer<String> onProviderError = m -> {};
+
+    static void registerBuiltIns() {
+        onProviderError = GrowingVillages.LOG::warn;
+        if (caravanRoads()) register(CARAVAN_ROADS);
+    }
+
+    /**
+     * Pure: every town's position. Providers are asked in order; a town takes the first position a provider gives it.
+     * A provider that throws is skipped. Towns nobody knows get {@code fallback} (the proximity graph).
+     */
+    static Map<String, NetworkPosition> resolve(Collection<Town> towns, List<java.util.function.Function<Collection<Town>, Map<String, NetworkPosition>>> providers,
+                                                Map<String, NetworkPosition> fallback) {
+        Map<String, NetworkPosition> out = new HashMap<>();
+        for (var p : providers) {
+            try {
+                Map<String, NetworkPosition> m = p.apply(towns);
+                if (m != null) for (Map.Entry<String, NetworkPosition> e : m.entrySet()) if (e.getValue() != null) out.putIfAbsent(e.getKey(), e.getValue());
+            } catch (RuntimeException e) {
+                onProviderError.accept("trade graph provider failed: " + e);
+            }
+        }
+        for (Town t : towns) if (!out.containsKey(t.id()) && fallback.get(t.id()) != null) out.put(t.id(), fallback.get(t.id()));
+        return out;
+    }
+
+    /** The built-in graph: towns within the link range of each other. */
+    static Map<String, NetworkPosition> proximityPositions(Collection<Town> towns) {
+        Map<String, NetworkPosition> out = new HashMap<>();
         List<Town> list = List.copyOf(towns);
         Map<String, Integer> dims = new HashMap<>();
         List<int[]> pts = new java.util.ArrayList<>();
         for (Town t : list) pts.add(new int[] {dims.computeIfAbsent(t.dim(), k -> dims.size()), t.x(), t.z()});
-        int[][] r = proximity(pts, GrowthConfig.LINK_RANGE.get());
-        for (int i = 0; i < list.size(); i++)
-            out.putIfAbsent(list.get(i).id(), new NetworkPosition(r[i][0], r[i][1], 0, false, false));
+        int[][] r = proximity(pts, GrowthConfig.SPEC.isLoaded() ? GrowthConfig.LINK_RANGE.get() : 600);
+        for (int i = 0; i < list.size(); i++) out.put(list.get(i).id(), new NetworkPosition(r[i][0], r[i][1], 0, false, false));
         return out;
+    }
+
+    /** Network position of every town, by id. */
+    static Map<String, NetworkPosition> positions(MinecraftServer server, Collection<Town> towns) {
+        List<java.util.function.Function<Collection<Town>, Map<String, NetworkPosition>>> asks = new java.util.ArrayList<>();
+        for (TradeGraphProvider p : providers()) asks.add(ts -> p.positions(server, ts));
+        return resolve(towns, asks, proximityPositions(towns));
     }
 
     // ---- Caravan Roads, by reflection ----

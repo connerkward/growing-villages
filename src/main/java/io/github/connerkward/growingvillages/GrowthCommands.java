@@ -75,7 +75,7 @@ final class GrowthCommands {
     private static int status(CommandSourceStack src, Town t) {
         MinecraftServer server = src.getServer();
         State s = GrowthSavedData.get(server).state(t.id());
-        Rules r = Rules.defaults();
+        Rules r = GrowthConfig.rules();
         double imp = GrowthGlue.importanceOf(server, t);
         double pts = s.points(r, imp);
         src.sendSuccess(() -> Component.literal(String.format(Locale.ROOT, "%s [%s]: %s, %.1f points (%d deliveries), tier %s, importance %.2f, %d steps, %d site(s), beds %d, residents %d, guards %d, built %s",
@@ -88,7 +88,7 @@ final class GrowthCommands {
         GrowthSavedData data = GrowthSavedData.get(server);
         State s = data.state(t.id());
         if (s.frozen) { src.sendFailure(Component.literal(t.name() + " growth is frozen; resume it first.")); return 0; }
-        Rules r = Rules.defaults();
+        Rules r = GrowthConfig.rules();
         Step step = GrowthModel.deliver(s, r, GrowthGlue.importanceOf(server, t), GrowthModel.defaultPool(), server.overworld().getGameTime());
         data.setDirty();
         if (step == null) { src.sendFailure(Component.literal(t.name() + ": no step left (tier filled out or razed).")); return 0; }

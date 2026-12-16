@@ -77,6 +77,33 @@ public final class GrowingVillagesApi {
         return GrowthGlue.deliverTo(server, townId);
     }
 
+    /**
+     * Growth source: adds {@code amount} growth points (a delivery is 1.0) to the village nearest {@code pos}
+     * (within the {@code sourceTownRadius} config). {@code sourceId} names your mod ("my_mod" or "my_mod:crates"); each
+     * source can add at most {@code sourceCapPerDay} points per village per in-game day. A {@link VillageGrowthEvent}
+     * is posted first and may cancel or rescale it. Returns the points accepted (0 when no village is near, the cap
+     * is used up, the village is frozen, or growth is switched off).
+     */
+    public static double addGrowth(ServerLevel level, BlockPos pos, double amount, String sourceId) {
+        int radius = GrowthConfig.SPEC.isLoaded() ? GrowthConfig.SOURCE_TOWN_RADIUS.get() : 128;
+        Optional<Town> t = townAt(level, pos, radius);
+        return t.isEmpty() ? 0 : GrowthGlue.addGrowth(level.getServer(), t.get().id(), amount, sourceId);
+    }
+
+    /** As {@link #addGrowth(ServerLevel, BlockPos, double, String)}, for a town id you already hold (from {@link #foundTown} or {@link #townAt}). */
+    public static double addGrowth(MinecraftServer server, String townId, double amount, String sourceId) {
+        return GrowthGlue.addGrowth(server, townId, amount, sourceId);
+    }
+
+    /**
+     * Graph provider: supply your trade or road graph (links, network size, importance) for villages. Call once at
+     * startup (a later call with the same {@link TradeGraphProvider#id()} replaces the earlier one). Villages your
+     * provider leaves out fall through to the next provider and then to the built-in proximity graph.
+     */
+    public static void registerGraphProvider(TradeGraphProvider provider) {
+        Network.register(provider);
+    }
+
     /** The town within {@code radius} blocks of the position, if any. */
     public static Optional<Town> townAt(ServerLevel level, BlockPos pos, int radius) {
         return Optional.ofNullable(nearest(GrowthSavedData.get(level.getServer()), level.dimension().location().toString(), pos.getX(), pos.getZ(), radius));

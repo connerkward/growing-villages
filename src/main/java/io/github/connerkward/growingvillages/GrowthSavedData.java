@@ -82,6 +82,11 @@ public final class GrowthSavedData extends SavedData {
             c.putInt("palisadeR", s.palisadeR);
             c.putInt("beds", s.beds); c.putInt("residents", s.residents); c.putInt("guards", s.guards);
             c.putInt("tradeProgress", s.tradeProgress);
+            c.putLong("selfTicks", s.selfTicks);
+            c.putLong("sourceDay", s.sourceDay);
+            ListTag su = new ListTag();
+            for (Map.Entry<String, Double> x : s.sourceUsed.entrySet()) { CompoundTag q = new CompoundTag(); q.putString("id", x.getKey()); q.putDouble("v", x.getValue()); su.add(q); }
+            c.put("sourceUsed", su);
             c.putInt("stoneR", s.stoneR);
             ListTag plots = new ListTag();
             for (int[] b : s.plots) { CompoundTag pt = new CompoundTag(); pt.putIntArray("v", b); plots.add(pt); }
@@ -146,6 +151,9 @@ public final class GrowthSavedData extends SavedData {
             s.palisadeR = c.getInt("palisadeR");
             s.beds = c.getInt("beds"); s.residents = c.getInt("residents"); s.guards = c.getInt("guards");
             s.tradeProgress = c.getInt("tradeProgress");
+            s.selfTicks = c.getLong("selfTicks");
+            s.sourceDay = c.contains("sourceDay") ? c.getLong("sourceDay") : -1;
+            for (Tag q : c.getList("sourceUsed", Tag.TAG_COMPOUND)) s.sourceUsed.put(((CompoundTag) q).getString("id"), ((CompoundTag) q).getDouble("v"));
             s.stoneR = c.getInt("stoneR");
             for (Tag pr : c.getList("plots", Tag.TAG_COMPOUND)) { int[] v = ((CompoundTag) pr).getIntArray("v"); if (v.length == 4) s.plots.add(v); }
             for (Tag tt : c.getList("templates", Tag.TAG_COMPOUND)) { String id = ((CompoundTag) tt).getString("id"); if (!id.isEmpty()) s.templates.add(id); }

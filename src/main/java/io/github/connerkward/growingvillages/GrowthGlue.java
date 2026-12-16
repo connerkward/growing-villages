@@ -35,6 +35,7 @@ final class GrowthGlue {
     static void register() {
         NeoForge.EVENT_BUS.addListener(GrowthGlue::onTick);
         NeoForge.EVENT_BUS.addListener(GrowthGlue::onTrade);
+        Network.registerBuiltIns();
         GrowthBuilder.register();
     }
 
@@ -79,27 +80,55 @@ final class GrowthGlue {
 
     // ---- background ----
 
+    static final int MAX_SITES = 6; // planned + laid sites a town may hold; more steps wait
+
     static void tickMinute(MinecraftServer server) {
         GrowthSavedData data = GrowthSavedData.get(server);
         if (data.towns.isEmpty()) return;
-        Rules rules = Rules.defaults();
-        List<Addition> pool = GrowthModel.defaultPool();
+        Rules rules = GrowthConfig.rules();
         Map<String, NetworkPosition> pos = Network.positions(server, data.towns.values());
         boolean dirty = false;
         for (Town t : data.towns.values()) {
             double importance = GrowthModel.importance(pos.get(t.id()), rules.maxImportance());
-            if (importance <= 0) continue;
             State s = data.state(t.id());
-            long before = s.connectedTicks;
+            long before = s.connectedTicks, selfBefore = s.selfTicks;
             GrowthModel.tickConnected(s, rules, MINUTE_TICKS, importance);
-            List<Step> steps = GrowthModel.backgroundSteps(s, rules, importance, pool, 1);
-            for (Step step : steps) {
-                s.sites.add(GrowthModel.Site.planned(step.addition().id(), s.tier(rules, importance).ordinal()));
-                GrowingVillages.LOG.debug("{} background step: {} ({} beds)", t.id(), step.addition().id(), step.beds());
-            }
-            if (s.connectedTicks != before || !steps.isEmpty()) dirty = true;
+            GrowthModel.tickSelf(s, rules, MINUTE_TICKS, importance);
+            int taken = advance(s, rules, importance, 1);
+            if (s.connectedTicks != before || s.selfTicks != selfBefore || taken > 0) dirty = true;
         }
         if (dirty) data.setDirty();
+    }
+
+    /** Takes up to {@code max} steps the town's points have earned (as planned sites; the builder lays them). Returns the count. */
+    static int advance(State s, Rules rules, double importance, int max) {
+        if (s.sites.size() >= MAX_SITES) return 0;
+        List<Step> steps = GrowthModel.backgroundSteps(s, rules, importance, GrowthModel.defaultPool(), max);
+        for (Step step : steps) {
+            s.sites.add(GrowthModel.Site.planned(step.addition().id(), s.tier(rules, importance).ordinal()));
+            GrowingVillages.LOG.debug("background step: {} ({} beds)", step.addition().id(), step.beds());
+        }
+        return steps.size();
+    }
+
+    // ---- growth sources ----
+
+    /** Credits growth from a source to a town. Returns the points accepted (0 when unknown, cancelled, frozen or over the cap). */
+    static double addGrowth(MinecraftServer server, String townId, double amount, String sourceId) {
+        if (!GrowthConfig.enabled() || townId == null) return 0;
+        GrowthSavedData data = GrowthSavedData.get(server);
+        if (!data.towns.containsKey(townId)) return 0;
+        VillageGrowthEvent ev = new VillageGrowthEvent(townId, sourceId, amount);
+        if (NeoForge.EVENT_BUS.post(ev).isCanceled()) return 0;
+        Rules rules = GrowthConfig.rules();
+        State s = data.state(townId);
+        double taken = GrowthModel.credit(s, rules, ev.getAmount(), sourceId, server.overworld().getGameTime());
+        if (taken > 0) {
+            advance(s, rules, importanceOf(server, data.towns.get(townId)), 2);
+            data.setDirty();
+            GrowingVillages.LOG.debug("{} +{} growth from {}", townId, taken, sourceId);
+        }
+        return taken;
     }
 
     // ---- deliveries ----
@@ -115,7 +144,7 @@ final class GrowthGlue {
         if (s.frozen || s.razed) return;
         if (++s.tradeProgress >= GrowthConfig.TRADES_PER_DELIVERY.get()) {
             s.tradeProgress = 0;
-            deliverTo(server, t.id());
+            addGrowth(server, t.id(), GrowthConfig.TRADE_GROWTH.get(), "trade");
         }
         data.setDirty();
     }
@@ -125,7 +154,7 @@ final class GrowthGlue {
         Town t = data.towns.get(townId);
         if (t == null || !GrowthConfig.enabled()) return false;
         State s = data.state(townId);
-        Rules rules = Rules.defaults();
+        Rules rules = GrowthConfig.rules();
         NetworkPosition np = Network.positions(server, data.towns.values()).get(townId);
         Step step = GrowthModel.deliver(s, rules, GrowthModel.importance(np, rules.maxImportance()), GrowthModel.defaultPool(), server.overworld().getGameTime());
         data.setDirty();
